@@ -113,8 +113,13 @@ select{font:inherit;max-width:100%;min-width:0;padding:8px;border:1px solid var(
 .flash-intro h2{font-size:22px;margin-bottom:6px}
 .flash-intro .row{margin-top:14px}
 .flash-intro button{min-height:48px}
-.flashcard{display:block;width:100%;min-height:340px;padding:24px;text-align:left;border:1px solid var(--line);border-radius:20px;background:var(--card);box-shadow:var(--shadow);color:var(--ink);cursor:pointer;overflow-wrap:anywhere;touch-action:pan-y}
-.flashcard[aria-pressed="true"]{border-color:var(--ok);background:var(--okbg)}
+.flashcard{display:block;width:100%;padding:0;text-align:left;border:0;border-radius:20px;background:transparent;color:var(--ink);cursor:pointer;overflow-wrap:anywhere;touch-action:pan-y;perspective:1200px}
+.flash-inner{display:grid;transform-style:preserve-3d;transition:transform .55s cubic-bezier(.22,.68,.2,1)}
+.flashcard[aria-pressed="true"] .flash-inner{transform:rotateY(180deg)}
+.flashcard.instant .flash-inner{transition:none}
+.flash-face{display:block;grid-area:1/1;min-width:0;min-height:340px;padding:24px;border:1px solid var(--line);border-radius:20px;background:var(--card);box-shadow:var(--shadow);backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.flash-front{transform:rotateY(0deg)}
+.flash-back{transform:rotateY(180deg);border-color:var(--ok);background:var(--okbg)}
 .flash-label{display:block;font-size:13px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);margin-bottom:16px}
 .flash-question{display:block;font-size:21px;font-weight:650;line-height:1.5;margin-bottom:18px}
 .flash-options{display:grid;gap:10px}
@@ -131,7 +136,7 @@ select{font:inherit;max-width:100%;min-width:0;padding:8px;border:1px solid var(
 .flash-again{background:var(--sel);border-color:#c99d38}
 .flash-status{font-size:14px;color:var(--mute);margin:10px 0}
 .flash-summary .row{justify-content:center;margin-top:18px}
-@media(max-width:480px){.wrap{padding:12px 12px 30px}.flashcard{padding:20px;min-height:320px}.flash-question,.flash-answer{font-size:19px}.flash-tools{margin-left:-2px;margin-right:-2px}.chapter-actions{margin-left:0}.chapter-actions button{min-height:44px;font-size:14px}}
+@media(max-width:480px){.wrap{padding:12px 12px 30px}.flash-face{padding:20px;min-height:320px}.flash-question,.flash-answer{font-size:19px}.flash-tools{margin-left:-2px;margin-right:-2px}.chapter-actions{margin-left:0}.chapter-actions button{min-height:44px;font-size:14px}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 button,.btn{font:inherit;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:10px 14px;cursor:pointer}
@@ -232,11 +237,21 @@ kbd{font:12px ui-monospace,monospace;border:1px solid var(--line);border-radius:
     <div class="bar"><i id="flashBar"></i></div>
     <div class="chapter-context"><b id="flashChapter"></b><a id="flashSlide" target="_blank" rel="noopener">Mở slide chương này (PDF)</a></div>
     <button type="button" class="flashcard" id="flashCard" aria-pressed="false" aria-label="Lật thẻ để xem đáp án">
-      <span class="flash-label" id="flashSide">Câu hỏi</span>
-      <span class="flash-question" id="flashQuestion"></span>
-      <span class="flash-options" id="flashOptions"></span>
-      <span id="flashBack" class="hidden"><span class="flash-answer" id="flashAnswer"></span><span class="flash-explanation" id="flashExplanation"></span></span>
-      <span class="flash-hint" id="flashHint">Chạm thẻ để xem đáp án</span>
+      <span class="flash-inner" id="flashInner">
+        <span class="flash-face flash-front" id="flashFront" aria-hidden="false">
+          <span class="flash-label">Tự nhớ trước khi lật</span>
+          <span class="flash-question" id="flashQuestion"></span>
+          <span class="flash-options" id="flashOptions"></span>
+          <span class="flash-hint">Chạm thẻ để xem đáp án</span>
+        </span>
+        <span class="flash-face flash-back" id="flashBack" aria-hidden="true">
+          <span class="flash-label">Đáp án & giải thích</span>
+          <span class="flash-question" id="flashBackQuestion"></span>
+          <span class="flash-answer" id="flashAnswer"></span>
+          <span class="flash-explanation" id="flashExplanation"></span>
+          <span class="flash-hint">Chọn mức ghi nhớ bên dưới · Chạm thẻ để xem lại câu hỏi</span>
+        </span>
+      </span>
     </button>
     <p class="flash-status" id="flashStatus" aria-live="polite"></p>
     <div class="flash-tools">
@@ -390,7 +405,9 @@ function resumeFlash() {
   F = { items, i: Math.max(0, Math.min(saved.i || 0, items.length - 1)), revealed: !!saved.revealed, done: false };
   show('flash'); renderFlash();
 }
-function renderFlash() {
+function renderFlash(animate = false) {
+  const card = $('flashCard');
+  card.classList.toggle('instant', !animate);
   $('flashStudy').classList.remove('hidden');
   $('flashSummary').classList.add('hidden');
   const item = F.items[F.i], q = questionById.get(item.id), chapter = CH.find(c => c.n === q.c);
@@ -399,6 +416,7 @@ function renderFlash() {
   $('flashChapter').textContent = `Chương ${chapter.n}. ${chapter.t}`;
   $('flashSlide').href = encodeURI(chapter.pdf);
   $('flashQuestion').textContent = q.q;
+  $('flashBackQuestion').textContent = q.q;
   $('flashOptions').replaceChildren(...item.ord.map((oi, k) => {
     const option = document.createElement('span');
     option.className = 'flash-option'; option.textContent = `${'ABCD'[k]}. ${q.o[oi]}`;
@@ -406,22 +424,22 @@ function renderFlash() {
   }));
   $('flashAnswer').textContent = `${'ABCD'[item.ord.indexOf(0)]}. ${q.o[0]}`;
   $('flashExplanation').textContent = q.e || 'Ghi nhớ đáp án trên, rồi đối chiếu với slide của chương nếu cần.';
-  $('flashSide').textContent = F.revealed ? 'Đáp án & giải thích' : 'Tự nhớ trước khi lật';
   $('flashCard').setAttribute('aria-pressed', String(F.revealed));
   $('flashCard').setAttribute('aria-label', F.revealed ? 'Lật lại mặt câu hỏi' : 'Lật thẻ để xem đáp án');
-  $('flashOptions').classList.toggle('hidden', F.revealed);
-  $('flashBack').classList.toggle('hidden', !F.revealed);
+  $('flashFront').setAttribute('aria-hidden', String(F.revealed));
+  $('flashBack').setAttribute('aria-hidden', String(!F.revealed));
   $('flashRating').classList.toggle('hidden', !F.revealed);
   $('flashFlipRow').classList.toggle('hidden', F.revealed);
-  $('flashHint').textContent = F.revealed ? 'Chọn mức ghi nhớ bên dưới · Chạm thẻ để xem lại câu hỏi' : 'Chạm thẻ để xem đáp án';
   const known = F.items.filter(x => x.rating === 'known').length, again = F.items.filter(x => x.rating === 'again').length;
   $('flashStatus').textContent = `Đã nhớ ${known} · Chưa nhớ ${again}${item.rating ? ` · Thẻ này: ${item.rating === 'known' ? 'đã nhớ' : 'chưa nhớ'}` : ''}`;
   $('flashPrev').disabled = F.i === 0;
   $('flashNext').textContent = F.i === F.items.length - 1 ? 'Kết thúc lượt' : 'Bỏ qua';
+  // Đổi câu và khôi phục phiên ngay lập tức; chỉ xoay khi người học lật thẻ.
+  if (!animate) { void card.offsetWidth; card.classList.remove('instant'); }
 }
 function flipFlash() {
   if (!F || F.done) return;
-  F.revealed = !F.revealed; saveFlash(); renderFlash();
+  F.revealed = !F.revealed; saveFlash(); renderFlash(true);
 }
 function nextFlash() {
   if (!F || F.done) return;
