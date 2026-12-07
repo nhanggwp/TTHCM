@@ -1,0 +1,13 @@
+{
+  "id": "./",
+  "name": "Ôn Tư tưởng Hồ Chí Minh",
+  "short_name": "Ôn TTHCM",
+  "description": "Flashcard và 706 câu ôn tập theo 6 chương",
+  "lang": "vi",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f6f5f2",
+  "theme_color": "#b3261e",
+  "icons": [{ "src": "./icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}
