@@ -8,6 +8,7 @@ Trang ôn tập: https://nhanggwp.github.io/TTHCM/
 - Chạm thẻ hoặc bấm **Lật đáp án**, sau đó chọn **Đã nhớ** / **Chưa nhớ**.
 - **Ôn tiếp** khôi phục lượt đang học sau khi đóng trang. Tiến độ lưu trên trình duyệt của thiết bị đang dùng.
 - Cuối lượt, ôn lại riêng các thẻ chưa nhớ hoặc đã bỏ qua.
+- Chọn **Trắc nghiệm** tại một chương để làm toàn bộ câu của chương đó, không giới hạn thời gian. Chọn đáp án A–D, chuyển câu hoặc dùng danh sách số câu, rồi **Nộp bài** để xem điểm, đáp án và giải thích. Có thể làm lại riêng câu sai hoặc bỏ trống.
 - Giữ chế độ luyện trắc nghiệm, thi thử, xem đáp án và mở 6 slide PDF.
 - Có thể thêm trang vào màn hình chính. Sau lần mở online đầu tiên, flashcard và câu hỏi dùng được khi mất mạng; slide PDF cần mạng.
 

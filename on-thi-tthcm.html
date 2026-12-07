@@ -136,7 +136,7 @@ kbd{font:12px ui-monospace,monospace;border:1px solid var(--line);border-radius:
   </div>
   <div class="card">
     <h2>Chọn chương</h2>
-    <p class="mute">Luyện riêng từng chương bằng nút bên dưới, hoặc đánh dấu nhiều chương để ôn chung.</p>
+    <p class="mute">Chọn Trắc nghiệm ở từng chương để làm bài và chấm điểm khi nộp. Có thể đánh dấu nhiều chương để ôn chung.</p>
     <div class="chips" id="chapters"></div>
     <div class="row" style="margin-top:10px">
       <button class="ghost" id="allCh">Chọn tất cả</button><button class="ghost" id="noneCh">Bỏ chọn</button>
@@ -148,11 +148,12 @@ kbd{font:12px ui-monospace,monospace;border:1px solid var(--line);border-radius:
     <h2>Chế độ</h2>
     <div class="row">
       <button class="pri" id="startPractice">Luyện tập</button>
+      <button id="startQuiz">Trắc nghiệm các chương đã chọn</button>
       <button id="startExam">Thi thử 40 câu · 50 phút</button>
       <button id="startWrong">Ôn câu đã sai (<span id="wrongN">0</span>)</button>
       <button id="startBrowse">Xem đáp án theo chương</button>
     </div>
-    <p class="mute" style="margin:10px 0 0">Luyện tập: chọn là biết đúng sai ngay, có giải thích. Thi thử: giống đề thật, chấm điểm cuối bài.
+    <p class="mute" style="margin:10px 0 0">Trắc nghiệm: làm toàn bộ câu của chương, không giới hạn thời gian, nộp bài để xem điểm. Luyện tập: chọn là biết đúng sai ngay. Thi thử: 40 câu, 50 phút.
     Phím tắt: <kbd>1</kbd>–<kbd>4</kbd> chọn, <kbd>Enter</kbd>/<kbd>→</kbd> câu tiếp, <kbd>←</kbd> câu trước.</p>
   </div>
   <div class="card">
@@ -206,6 +207,7 @@ kbd{font:12px ui-monospace,monospace;border:1px solid var(--line);border-radius:
     <div class="meta"><span id="qPos"></span><span id="qTag"></span><span class="timer" id="timer"></span></div>
     <div class="bar"><i id="bar"></i></div>
     <div class="chapter-context"><b id="qChapterName"></b><a id="qSlide" target="_blank" rel="noopener">Mở slide chương này (PDF)</a></div>
+    <p class="mute" id="quizInstruction"></p>
     <div class="q" id="qText"></div>
     <div id="opts"></div>
     <div id="exp" class="exp hidden"></div>
@@ -214,7 +216,8 @@ kbd{font:12px ui-monospace,monospace;border:1px solid var(--line);border-radius:
       <button class="ghost" id="quitBtn">Thoát</button>
       <button class="pri" id="nextBtn">Tiếp →</button>
     </div>
-    <div class="grid" id="grid"></div>
+    <div class="row hidden" id="submitRow" style="justify-content:space-between;margin-top:16px"><span class="mute" id="answeredCount" aria-live="polite"></span><button class="pri" id="submitQuizBtn">Nộp bài</button></div>
+    <details id="quizNavigation" class="hidden" style="margin-top:14px"><summary>Danh sách câu hỏi · Chạm số để chuyển câu</summary><div class="grid" id="grid"></div></details>
   </div>
 </section>
 
@@ -274,7 +277,7 @@ function renderHome() {
     const n = QS.filter(q => q.c === c.n).length;
     return `<div class="chapter-card"><label class="chip"><input type="checkbox" value="${c.n}" ${store.ch.includes(c.n) ? 'checked' : ''}>
       <span><b>Chương ${c.n}.</b> ${esc(c.t)}</span><span class="n">${n} câu</span></label>
-      <div class="chapter-actions"><button class="pri" data-action="flash" data-chapter="${c.n}">Flashcard</button><button data-action="practice" data-chapter="${c.n}">Luyện chương ${c.n}</button>
+      <div class="chapter-actions"><button class="pri" data-action="flash" data-chapter="${c.n}">Flashcard</button><button data-action="quiz" data-chapter="${c.n}" aria-label="Trắc nghiệm chương ${c.n}">Trắc nghiệm</button><button data-action="practice" data-chapter="${c.n}">Luyện có đáp án</button>
       <button data-action="browse" data-chapter="${c.n}">Xem đáp án</button>
       <a href="${encodeURI(c.pdf)}" target="_blank" rel="noopener" aria-label="Mở slide chương ${c.n} (PDF)">Slide PDF ↗</a></div></div>`;
   }).join('');
@@ -294,10 +297,10 @@ function updateSelection() {
   const names = CH.filter(c => store.ch.includes(c.n)).map(c => c.n).join(', ');
   $('selectionSummary').textContent = names
     ? `Đang chọn chương ${names} · ${xs.length} câu${store.onlyExam ? ' trong đề thi / quiz' : ''}`
-    : 'Chưa chọn chương. Đánh dấu chương hoặc bấm Luyện chương để bắt đầu.';
+    : 'Chưa chọn chương. Đánh dấu chương hoặc chọn một chế độ ngay tại chương để bắt đầu.';
   $('wrongN').textContent = wrong;
   $('startWrong').disabled = !wrong;
-  $('startPractice').disabled = $('startExam').disabled = !xs.length;
+  $('startPractice').disabled = $('startExam').disabled = $('startQuiz').disabled = !xs.length;
   $('startFlash').disabled = !xs.length;
   $('startExam').textContent = `Thi thử ${Math.min(40, xs.length)} câu · 50 phút`;
 }
@@ -308,6 +311,7 @@ $('chapters').onclick = e => {
   const n = Number(button.dataset.chapter);
   store.ch = [n]; save(); renderHome();
   if (button.dataset.action === 'flash') startFlash(pool());
+  else if (button.dataset.action === 'quiz') start(shuffle(pool()), 'chapter');
   else if (button.dataset.action === 'practice') start(shuffle(pool()), 'practice');
   else openBrowse(String(n));
 };
@@ -441,9 +445,11 @@ function start(list, mode) {
   S = { mode, items: list.map(q => ({ q, ord: shuffle([0, 1, 2, 3]), pick: null })), i: 0, end: null, done: false };
   if (mode === 'exam') S.end = Date.now() + 50 * 60 * 1000;
   clearInterval(tick); tick = S.end ? setInterval(updTimer, 1000) : null;
+  $('quizNavigation').open = false;
   show('quiz'); renderQ();
 }
 $('startPractice').onclick = () => start(shuffle(pool()), 'practice');
+$('startQuiz').onclick = () => start(shuffle(pool()), 'chapter');
 $('startExam').onclick = () => start(shuffle(pool()).slice(0, 40), 'exam');
 $('startWrong').onclick = () => start(shuffle(pool().filter(q => store.stat[q.id]?.last === -1)), 'practice');
 
@@ -458,10 +464,13 @@ const revealed = it => S.done || (S.mode === 'practice' && it.pick !== null);
 function renderQ() {
   const it = S.items[S.i], q = it.q, show_ = revealed(it);
   $('qPos').textContent = `Câu ${S.i + 1}/${S.items.length}`;
-  $('qTag').textContent = `Chương ${q.c}`;
+  $('qTag').textContent = `${S.mode === 'chapter' ? 'Trắc nghiệm' : S.mode === 'exam' ? 'Thi thử' : 'Luyện tập'} · Chương ${q.c}`;
   const chapter = CH.find(c => c.n === q.c);
   $('qChapterName').textContent = `Chương ${chapter.n}. ${chapter.t}`;
   $('qSlide').href = encodeURI(chapter.pdf);
+  $('quizInstruction').textContent = S.done ? 'Xem lại đáp án và giải thích cho từng câu.'
+    : S.mode === 'practice' ? 'Chọn một đáp án để xem đúng sai và giải thích ngay.'
+    : 'Chọn một đáp án A–D. Có thể đổi lựa chọn, chuyển câu và nộp bài khi làm xong.';
   $('bar').style.width = (100 * (S.i + 1) / S.items.length) + '%';
   $('qText').textContent = q.q;
   $('opts').innerHTML = '';
@@ -474,6 +483,7 @@ function renderQ() {
     b.innerHTML = `<span class="k">${'ABCD'[k]}</span><span></span>`;
     b.lastChild.textContent = q.o[oi];
     b.onclick = () => pick(oi);
+    b.setAttribute('aria-pressed', String(it.pick === oi));
     b.disabled = show_;
     $('opts').append(b);
   });
@@ -485,9 +495,14 @@ function renderQ() {
   } else e.classList.add('hidden');
   $('prevBtn').disabled = S.i === 0;
   const last = S.i === S.items.length - 1;
-  $('nextBtn').textContent = last ? (S.done ? 'Kết quả' : S.mode === 'exam' ? 'Nộp bài' : 'Kết thúc') : 'Tiếp →';
+  $('nextBtn').textContent = last ? (S.done ? 'Kết quả' : S.mode !== 'practice' ? 'Nộp bài' : 'Kết thúc') : 'Tiếp →';
+  const assessment = S.mode !== 'practice', answered = S.items.filter(x => x.pick !== null).length;
+  $('submitRow').classList.toggle('hidden', !assessment);
+  $('submitQuizBtn').classList.toggle('hidden', S.done);
+  $('answeredCount').textContent = `Đã trả lời ${answered}/${S.items.length} · Còn trống ${S.items.length - answered}`;
+  $('quizNavigation').classList.toggle('hidden', !assessment && !S.done);
   $('grid').innerHTML = '';
-  if (S.mode === 'exam' || S.done) S.items.forEach((x, j) => {
+  if (assessment || S.done) S.items.forEach((x, j) => {
     const g = document.createElement('button');
     g.textContent = j + 1;
     if (S.done) g.className = x.pick === 0 ? 'g-ok' : 'g-bad'; else if (x.pick !== null) g.className = 'done';
@@ -507,22 +522,28 @@ function pick(oi) {
 function next() {
   if (S.i < S.items.length - 1) { S.i++; renderQ(); return; }
   if (S.done) return show('result');
-  if (S.mode === 'exam') {
-    const left = S.items.filter(x => x.pick === null).length;
-    if (left && !confirm(`Còn ${left} câu chưa làm. Nộp bài?`)) return;
-  }
+  if (S.mode !== 'practice') return submitAssessment();
   finish();
 }
+function submitAssessment() {
+  if (!S || S.done) return;
+  const left = S.items.filter(x => x.pick === null).length;
+  if (left && !confirm(`Còn ${left} câu chưa làm. Nộp bài và chấm điểm?`)) return;
+  finish();
+}
+$('submitQuizBtn').onclick = submitAssessment;
 $('nextBtn').onclick = next;
 $('prevBtn').onclick = () => { if (S.i) { S.i--; renderQ(); } };
 $('quitBtn').onclick = () => { if (S.done || confirm('Thoát phiên đang làm?')) { clearInterval(tick); S = null; renderHome(); show('home'); } };
 
 function finish() {
+  if (!S || S.done) return;
   clearInterval(tick); S.done = true;
-  if (S.mode === 'exam') S.items.forEach(x => record(x.q, x.pick === 0));
+  if (S.mode !== 'practice') S.items.forEach(x => record(x.q, x.pick === 0));
   const answered = S.items.filter(x => x.pick !== null), right = S.items.filter(x => x.pick === 0).length, n = S.items.length;
-  $('rTitle').textContent = S.mode === 'exam' ? 'Kết quả thi thử' : 'Kết quả luyện tập';
-  $('rScore').textContent = S.mode === 'exam' ? (10 * right / n).toFixed(2) + ' / 10' : `${right} / ${answered.length}`;
+  const chapters = [...new Set(S.items.map(x => x.q.c))].sort((a, b) => a - b);
+  $('rTitle').textContent = S.mode === 'exam' ? 'Kết quả thi thử' : S.mode === 'chapter' ? `Kết quả trắc nghiệm · Chương ${chapters.join(', ')}` : 'Kết quả luyện tập';
+  $('rScore').textContent = S.mode !== 'practice' ? (10 * right / n).toFixed(2) + ' / 10' : `${right} / ${answered.length}`;
   $('rDetail').textContent = `Đúng ${right} · Sai ${answered.length - right} · Bỏ trống ${n - answered.length}`;
   $('rByCh').innerHTML = '<h2>Theo chương</h2>' + CH.map(c => {
     const xs = S.items.filter(x => x.q.c === c.n); if (!xs.length) return '';
@@ -532,7 +553,7 @@ function finish() {
   renderHome(); show('result');
 }
 $('reviewBtn').onclick = () => { S.i = 0; show('quiz'); renderQ(); };
-$('retryWrongBtn').onclick = () => { const w = S.items.filter(x => x.pick !== 0).map(x => x.q); w.length ? start(shuffle(w), 'practice') : alert('Không có câu sai 🎉'); };
+$('retryWrongBtn').onclick = () => { const w = S.items.filter(x => x.pick !== 0).map(x => x.q); w.length ? start(shuffle(w), S.mode === 'chapter' ? 'chapter' : 'practice') : alert('Không có câu sai 🎉'); };
 $('homeBtn').onclick = () => { renderHome(); show('home'); };
 
 document.addEventListener('keydown', e => {
