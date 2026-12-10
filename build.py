@@ -69,7 +69,7 @@ TEMPLATE = r"""<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#b3261e">
-<meta name="description" content="706 câu ôn Tư tưởng Hồ Chí Minh theo 6 chương. Flashcard, luyện tập và thi thử ngay trên điện thoại.">
+<meta name="description" content="803 câu ôn Tư tưởng Hồ Chí Minh theo 6 chương. Flashcard, luyện tập và thi thử ngay trên điện thoại.">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./icon.svg" type="image/svg+xml">
@@ -352,7 +352,7 @@ function renderHome() {
   $('stAcc').textContent = r + w ? Math.round(100 * r / (r + w)) + '%' : '–';
   $('stTotal').textContent = QS.length;
   const cards = Object.values(store.flashStat);
-  $('flashHomeStats').textContent = cards.length ? `Đã nhớ ${cards.filter(s => s.last === 'known').length} thẻ · Cần ôn lại ${cards.filter(s => s.last === 'again').length} thẻ` : '706 câu hỏi có sẵn. Tiến độ được lưu trên thiết bị này.';
+  $('flashHomeStats').textContent = cards.length ? `Đã nhớ ${cards.filter(s => s.last === 'known').length} thẻ · Cần ôn lại ${cards.filter(s => s.last === 'again').length} thẻ` : `${QS.length} câu hỏi có sẵn. Tiến độ được lưu trên thiết bị này.`;
   $('resumeFlash').classList.toggle('hidden', !store.flash?.items?.length);
   if (store.flash?.items?.length) $('resumeFlash').textContent = `Ôn tiếp · Thẻ ${store.flash.i + 1}/${store.flash.items.length}`;
   updateSelection();

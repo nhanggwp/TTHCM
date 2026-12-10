@@ -1,6 +1,6 @@
 # Ôn Tư tưởng Hồ Chí Minh
 
-706 câu hỏi chia theo 6 chương, có flashcard để ôn trên điện thoại.
+803 câu hỏi chia theo 6 chương, có flashcard để ôn trên điện thoại.
 
 Trang ôn tập: https://nhanggwp.github.io/TTHCM/
 
