@@ -6,6 +6,7 @@ Trang ôn tập: https://nhanggwp.github.io/TTHCM/
 
 - Chọn **Flashcard** ngay tại từng chương hoặc chọn nhiều chương rồi bắt đầu.
 - Chạm thẻ hoặc bấm **Lật đáp án**, sau đó chọn **Đã nhớ** / **Chưa nhớ**.
+- Bỏ chọn **Lật thẻ** để chọn thẳng A–D và thấy ngay đúng/sai; câu đúng tự tính là đã nhớ, câu sai là chưa nhớ.
 - **Ôn tiếp** khôi phục lượt đang học sau khi đóng trang. Tiến độ lưu trên trình duyệt của thiết bị đang dùng.
 - Cuối lượt, ôn lại riêng các thẻ chưa nhớ hoặc đã bỏ qua.
 - Chọn **Trắc nghiệm** tại một chương để làm toàn bộ câu của chương đó, không giới hạn thời gian. Chọn đáp án A–D, chuyển câu hoặc dùng danh sách số câu, rồi **Nộp bài** để xem điểm, đáp án và giải thích. Có thể làm lại riêng câu sai hoặc bỏ trống.

@@ -233,7 +233,7 @@ kbd{font:12px ui-monospace,monospace;border:1px solid var(--line);border-radius:
 </section>
 
 <section id="flash" class="hidden" aria-label="Ôn bằng flashcard">
-  <div class="row" style="justify-content:space-between;margin-bottom:12px"><button id="flashHome">Về trang chính</button><span class="mute" id="flashPosition" aria-live="polite"></span></div>
+  <div class="row" style="justify-content:space-between;margin-bottom:12px"><button id="flashHome">Về trang chính</button><label class="opt-line"><input type="checkbox" id="flashFlipMode"> Lật thẻ</label><span class="mute" id="flashPosition" aria-live="polite"></span></div>
   <div id="flashStudy">
     <div class="bar"><i id="flashBar"></i></div>
     <div class="chapter-context"><b id="flashChapter"></b><a id="flashSlide" target="_blank" rel="noopener">Mở slide chương này (PDF)</a></div>
@@ -254,6 +254,11 @@ kbd{font:12px ui-monospace,monospace;border:1px solid var(--line);border-radius:
         </span>
       </span>
     </button>
+    <div class="card hidden" id="flashPlain">
+      <p class="flash-question" id="flashPlainQuestion"></p>
+      <div id="flashPlainOptions"></div>
+      <p class="flash-explanation hidden" id="flashPlainExplanation" aria-live="polite"></p>
+    </div>
     <p class="flash-status" id="flashStatus" aria-live="polite"></p>
     <div class="flash-tools">
       <div class="row" id="flashFlipRow"><button class="pri" id="flashFlip">Lật đáp án</button></div>
@@ -319,7 +324,7 @@ QS.forEach(q => q.id = hash(q.q + q.o[0]));
 const isExam = q => /Đề thi|Đề HK|Quiz|quiz|BKEL|Bài tập HK/.test(q.e);
 
 // ---- lưu tiến độ (chỉ là tiện ích, mất cũng không sao) ----
-let store = { stat: {}, ch: CH.map(c => c.n), onlyExam: false, flashStat: {}, flash: null };
+let store = { stat: {}, ch: CH.map(c => c.n), onlyExam: false, flashStat: {}, flash: null, noFlip: false };
 try { Object.assign(store, JSON.parse(localStorage.getItem(KEY)) || {}); } catch (e) {}
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) {} };
 function record(q, right) {
@@ -432,18 +437,46 @@ function renderFlash(animate = false) {
   $('flashCard').setAttribute('aria-label', F.revealed ? 'Lật lại mặt câu hỏi' : 'Lật thẻ để xem đáp án');
   $('flashFront').setAttribute('aria-hidden', String(F.revealed));
   $('flashBack').setAttribute('aria-hidden', String(!F.revealed));
-  $('flashRating').classList.toggle('hidden', !F.revealed);
-  $('flashFlipRow').classList.toggle('hidden', F.revealed);
+  $('flashFlipMode').checked = !store.noFlip;
+  card.classList.toggle('hidden', store.noFlip);
+  $('flashPlain').classList.toggle('hidden', !store.noFlip);
+  $('flashRating').classList.toggle('hidden', store.noFlip || !F.revealed);
+  $('flashFlipRow').classList.toggle('hidden', store.noFlip || F.revealed);
+  if (store.noFlip) {
+    $('flashPlainQuestion').textContent = q.q;
+    $('flashPlainOptions').replaceChildren(...item.ord.map((oi, k) => {
+      const b = document.createElement('button');
+      b.className = 'opt';
+      if (item.pick != null) {
+        b.disabled = true;
+        if (oi === 0) b.classList.add('ok'); else if (oi === item.pick) b.classList.add('bad');
+      }
+      const key = document.createElement('span'); key.className = 'k'; key.textContent = 'ABCD'[k];
+      const text = document.createElement('span'); text.textContent = q.o[oi];
+      b.append(key, text);
+      b.onclick = () => pickFlash(oi);
+      return b;
+    }));
+    $('flashPlainExplanation').classList.toggle('hidden', item.pick == null);
+    $('flashPlainExplanation').textContent = item.pick == null ? '' : `${item.pick === 0 ? 'Đúng.' : 'Sai. Đáp án: ' + 'ABCD'[item.ord.indexOf(0)] + '. ' + q.o[0] + '.'}${q.e ? '\n' + q.e : ''}`;
+  }
   const known = F.items.filter(x => x.rating === 'known').length, again = F.items.filter(x => x.rating === 'again').length;
   $('flashStatus').textContent = `Đã nhớ ${known} · Chưa nhớ ${again}${item.rating ? ` · Thẻ này: ${item.rating === 'known' ? 'đã nhớ' : 'chưa nhớ'}` : ''}`;
   $('flashPrev').disabled = F.i === 0;
-  $('flashNext').textContent = F.i === F.items.length - 1 ? 'Kết thúc lượt' : 'Bỏ qua';
+  $('flashNext').textContent = F.i === F.items.length - 1 ? 'Kết thúc lượt' : store.noFlip && item.pick != null ? 'Câu tiếp' : 'Bỏ qua';
   // Đổi câu và khôi phục phiên ngay lập tức; chỉ xoay khi người học lật thẻ.
   if (!animate) { void card.offsetWidth; card.classList.remove('instant'); }
 }
 function flipFlash() {
-  if (!F || F.done) return;
+  if (!F || F.done || store.noFlip) return;
   F.revealed = !F.revealed; saveFlash(); renderFlash(true);
+}
+function pickFlash(oi) {
+  const item = F.items[F.i];
+  if (item.pick != null) return;
+  item.pick = oi; item.rating = oi === 0 ? 'known' : 'again';
+  store.flashStat[item.id] = { last: item.rating, reviewed: Date.now() };
+  saveFlash(); renderFlash();
 }
 function nextFlash() {
   if (!F || F.done) return;
@@ -451,7 +484,7 @@ function nextFlash() {
   F.i++; F.revealed = false; saveFlash(); renderFlash(); scrollTo(0, 0);
 }
 function rateFlash(rating) {
-  if (!F || F.done || !F.revealed) return;
+  if (!F || F.done || store.noFlip || !F.revealed) return;
   const item = F.items[F.i]; item.rating = rating;
   store.flashStat[item.id] = { last: rating, reviewed: Date.now() };
   saveFlash(); nextFlash();
@@ -471,6 +504,7 @@ function leaveFlash() { renderHome(); show('home'); }
 $('startFlash').onclick = () => startFlash(pool());
 $('resumeFlash').onclick = resumeFlash;
 $('flashCard').onclick = $('flashFlip').onclick = flipFlash;
+$('flashFlipMode').onchange = e => { store.noFlip = !e.target.checked; save(); renderFlash(); };
 $('flashKnown').onclick = () => rateFlash('known');
 $('flashAgain').onclick = () => rateFlash('again');
 $('flashNext').onclick = nextFlash;
@@ -499,6 +533,7 @@ document.addEventListener('keydown', e => {
   if (e.key === 'ArrowRight') { e.preventDefault(); nextFlash(); }
   else if (e.key === 'ArrowLeft') { e.preventDefault(); $('flashPrev').click(); }
   else if (e.key === ' ' && e.target.tagName !== 'BUTTON') { e.preventDefault(); flipFlash(); }
+  else if (store.noFlip && 'abcd1234'.includes(e.key.toLowerCase()) && e.key.length === 1) { const k = 'abcd1234'.indexOf(e.key.toLowerCase()) % 4; pickFlash(F.items[F.i].ord[k]); }
   else if (e.key === '1') rateFlash('again');
   else if (e.key === '2') rateFlash('known');
 });
